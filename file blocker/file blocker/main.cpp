@@ -6,7 +6,7 @@
 int main(int argc, char** argv)
 {
     std::cout << "Hello world!";
-    
+    std::wstring sddl;
     while (true)
     {
         printf(
@@ -18,11 +18,12 @@ int main(int argc, char** argv)
         switch (_getwch())
         {
         case '1':
+            sddl = save_sddl(L"F:/ФАЙЛЫ/4.txt");
             block_files();
             std::cout << "Доступ заблокирован!\n";
             break;
         case '2':
-            unblock_files();
+            unblock_files(sddl);
             std::cout << "Доступ разблокирован!\n";
             break;
         default:

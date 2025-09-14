@@ -1,4 +1,5 @@
 ﻿#include "Windows.h"
+#include <sddl.h>
 #include <aclapi.h>
 #include <iostream>
 #include <vector>
@@ -11,6 +12,38 @@
 
     return 0;
 }*/
+
+// сохранить текущий SDDL в файл
+std::wstring save_sddl(const std::wstring& path)
+{
+    PSECURITY_DESCRIPTOR pSD = nullptr;
+    DWORD res = GetNamedSecurityInfoW(
+        path.c_str(),
+        SE_FILE_OBJECT,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+        nullptr, nullptr, nullptr, nullptr, &pSD
+    );
+    if (res != ERROR_SUCCESS) return L"";
+
+    LPWSTR strSDDL = nullptr;
+    if (!ConvertSecurityDescriptorToStringSecurityDescriptorW(
+        pSD,
+        SDDL_REVISION_1,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+        &strSDDL,
+        nullptr))
+    {
+        LocalFree(pSD);
+        return L"";
+    }
+
+    std::wstring result(strSDDL); // конвертация LPWSTR → std::wstring
+    LocalFree(strSDDL);
+    LocalFree(pSD);
+    std::cout << "Good!\n";
+    return result;
+}
+
 
 // минимальный прототип
 void block_files()
@@ -124,8 +157,13 @@ void block_files()
     //!! не забыть закрыть дескрипторы и очистить память!
 }
 
-void unblock_files()
+void unblock_files(std::wstring sddl=L"")
 {
+    if (sddl.empty()) {
+        std::cout << "SDDL string is empty!" << std::endl;
+        return;
+    }
+
     try
     {
         // настраиваем имя файла
@@ -136,7 +174,46 @@ void unblock_files()
         wchar_t* obj_name = f_path_buf.data();
 
 
-        // создаём SID для группы "Все" (Everyone)
+        // Конвертируем SDDL в security descriptor
+        PSECURITY_DESCRIPTOR pSD = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.c_str(),
+            SDDL_REVISION_1,
+            &pSD,
+            nullptr))
+        {
+            throw std::exception("Failed to convert SDDL to security descriptor!");
+        }
+        
+        // буферы для владельца и DACL
+        PSID pOwner = nullptr;
+        PACL pDacl = nullptr;
+        BOOL bDaclPresent = FALSE;
+        BOOL bDaclDefaulted = FALSE;
+        
+        // надо сделать ещё GetSecurityDescriptorOwner, но pSD может содержать нулевое поле владельца
+        // и из-за этого может возникать ошика (в общем надо смотреть)
+
+
+        if (!GetSecurityDescriptorDacl(pSD, &bDaclPresent, &pDacl, &bDaclDefaulted))
+        {
+            LocalFree(pSD);
+            throw std::exception("Failed to get DACL from SD!");
+        }
+
+        DWORD result = SetNamedSecurityInfoW(
+            const_cast<LPWSTR>(f_path.c_str()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            pOwner,
+            nullptr,    // группа
+            pDacl,
+            nullptr     // SACL
+        );
+
+        std::cout << "Access restored successfully." << std::endl;
+
+        /*// создаём SID для группы "Все" (Everyone)
         BYTE sidBuffer[SECURITY_MAX_SID_SIZE];
         PSID pEveryoneSID = (PSID)&sidBuffer;
         DWORD cbSid = sizeof(sidBuffer);
@@ -166,7 +243,7 @@ void unblock_files()
             nullptr, nullptr,
             pDacl,
             nullptr);
-
+        */
         /*// указатель на security identifier для группы "администраторы"
         PSID pSidAdmin = nullptr;
         // структура предоставления полномочий верхнего уровня для SID
@@ -214,10 +291,10 @@ void unblock_files()
             pDacl,
             nullptr);
         */
-        if (result != ERROR_SUCCESS)
+        /*if (result != ERROR_SUCCESS)
         {
             throw std::exception("Can't add ACL!");;
-        }
+        }*/
     }
     catch (const std::exception& ex)
     {
