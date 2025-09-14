@@ -1,4 +1,4 @@
-#include <iostream>
+п»ї#include <iostream>
 #include "file_blocker.h"
 #include "stdio.h"
 #include "conio.h"
@@ -11,22 +11,22 @@ int main(int argc, char** argv)
     {
         printf(
             "\n"
-            "1 - Заблокировать доступ\n"
-            "2 - Разблокировать доступ\n"
+            "1 - Р—Р°Р±Р»РѕРєРёСЂРѕРІР°С‚СЊ РґРѕСЃС‚СѓРї\n"
+            "2 - Р Р°Р·Р±Р»РѕРєРёСЂРѕРІР°С‚СЊ РґРѕСЃС‚СѓРї\n"
         );
 
         switch (_getwch())
         {
         case '1':
             block_files();
-            std::cout << "Доступ заблокирован!\n";
+            std::cout << "Р”РѕСЃС‚СѓРї Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ!\n";
             break;
         case '2':
             unblock_files();
-            std::cout << "Доступ разблокирован!\n";
+            std::cout << "Р”РѕСЃС‚СѓРї СЂР°Р·Р±Р»РѕРєРёСЂРѕРІР°РЅ!\n";
             break;
         default:
-            std::cout << "Неизветсная команда!\n";
+            std::cout << "РќРµРёР·РІРµС‚СЃРЅР°СЏ РєРѕРјР°РЅРґР°!\n";
             break;
         }
     }

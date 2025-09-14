@@ -1,10 +1,10 @@
-#include "Windows.h"
+п»ї#include "Windows.h"
 #include <aclapi.h>
 #include <iostream>
 #include <vector>
 #include <string>
 
-// принимает путь до дирректории, где лежат файлы и имена данных файлов
+// РїСЂРёРЅРёРјР°РµС‚ РїСѓС‚СЊ РґРѕ РґРёСЂСЂРµРєС‚РѕСЂРёРё, РіРґРµ Р»РµР¶Р°С‚ С„Р°Р№Р»С‹ Рё РёРјРµРЅР° РґР°РЅРЅС‹С… С„Р°Р№Р»РѕРІ
 /*int block_files(std::wstring path_to_folder, std::vector<std::wstring>& files_names)
 {
 
@@ -12,20 +12,20 @@
     return 0;
 }*/
 
-// минимальный прототип
+// РјРёРЅРёРјР°Р»СЊРЅС‹Р№ РїСЂРѕС‚РѕС‚РёРї
 void block_files()
 {
     try
     {
-        // настраиваем имя файла
-        std::wstring f_path = L"F:/ФАЙЛЫ/4.txt";
+        // РЅР°СЃС‚СЂР°РёРІР°РµРј РёРјСЏ С„Р°Р№Р»Р°
+        std::wstring f_path = L"F:/Р¤РђР™Р›Р«/4.txt";
         std::vector<wchar_t> f_path_buf(f_path.begin(), f_path.end());
         f_path_buf.push_back(L'\0');
-        // получаем wchar_t*
+        // РїРѕР»СѓС‡Р°РµРј wchar_t*
         wchar_t* obj_name = f_path_buf.data();
         
 
-        // создаём SID для группы "Все" (Everyone)
+        // СЃРѕР·РґР°С‘Рј SID РґР»СЏ РіСЂСѓРїРїС‹ "Р’СЃРµ" (Everyone)
         BYTE sidBuffer[SECURITY_MAX_SID_SIZE];
         PSID pEveryoneSID = (PSID)&sidBuffer;
         DWORD cbSid = sizeof(sidBuffer);
@@ -33,21 +33,21 @@ void block_files()
         {
             throw std::exception("Failed to create Everyone SID!");
         }
-        // создаём ACE, который запрещает всё для Everyone
+        // СЃРѕР·РґР°С‘Рј ACE, РєРѕС‚РѕСЂС‹Р№ Р·Р°РїСЂРµС‰Р°РµС‚ РІСЃС‘ РґР»СЏ Everyone
         EXPLICIT_ACCESSW ea = { 0 };
-        ea.grfAccessPermissions = GENERIC_ALL;   // полный доступ
-        ea.grfAccessMode = DENY_ACCESS;          // запретить
+        ea.grfAccessPermissions = GENERIC_ALL;   // РїРѕР»РЅС‹Р№ РґРѕСЃС‚СѓРї
+        ea.grfAccessMode = DENY_ACCESS;          // Р·Р°РїСЂРµС‚РёС‚СЊ
         ea.grfInheritance = NO_INHERITANCE;
         ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
         ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
         ea.Trustee.ptstrName = (LPWSTR)pEveryoneSID;
-        // создаём новый DACL
+        // СЃРѕР·РґР°С‘Рј РЅРѕРІС‹Р№ DACL
         PACL pDacl = nullptr;
         if (SetEntriesInAclW(1, &ea, nullptr, &pDacl) != ERROR_SUCCESS)
         {
             throw std::exception("Can't create ACL!");
         }
-        // применяем ACL к файлу + отключаем наследование
+        // РїСЂРёРјРµРЅСЏРµРј ACL Рє С„Р°Р№Р»Сѓ + РѕС‚РєР»СЋС‡Р°РµРј РЅР°СЃР»РµРґРѕРІР°РЅРёРµ
         DWORD result = SetNamedSecurityInfoW(
             obj_name,
             SE_FILE_OBJECT,
@@ -56,19 +56,19 @@ void block_files()
             pDacl,
             nullptr);
 
-        /*// указатель на security identifier для группы "администраторы"
+        /*// СѓРєР°Р·Р°С‚РµР»СЊ РЅР° security identifier РґР»СЏ РіСЂСѓРїРїС‹ "Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂС‹"
         PSID pSidAdmin = nullptr;
-        // структура предоставления полномочий верхнего уровня для SID
-        // SECURITY_NT_AUTHORITY (S-1-5) означает, что SID относится к NT Authority
-        // — стандартному источнику идентификаторов безопасности в Windows. 
+        // СЃС‚СЂСѓРєС‚СѓСЂР° РїСЂРµРґРѕСЃС‚Р°РІР»РµРЅРёСЏ РїРѕР»РЅРѕРјРѕС‡РёР№ РІРµСЂС…РЅРµРіРѕ СѓСЂРѕРІРЅСЏ РґР»СЏ SID
+        // SECURITY_NT_AUTHORITY (S-1-5) РѕР·РЅР°С‡Р°РµС‚, С‡С‚Рѕ SID РѕС‚РЅРѕСЃРёС‚СЃСЏ Рє NT Authority
+        // вЂ” СЃС‚Р°РЅРґР°СЂС‚РЅРѕРјСѓ РёСЃС‚РѕС‡РЅРёРєСѓ РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂРѕРІ Р±РµР·РѕРїР°СЃРЅРѕСЃС‚Рё РІ Windows. 
         SID_IDENTIFIER_AUTHORITY SIDAuthNT = SECURITY_NT_AUTHORITY;
 
-        // создаём SID для администраторов
+        // СЃРѕР·РґР°С‘Рј SID РґР»СЏ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂРѕРІ
         if (!AllocateAndInitializeSid(
             &SIDAuthNT,
             2,
-            SECURITY_BUILTIN_DOMAIN_RID,    // указываем части SID
-            DOMAIN_ALIAS_RID_ADMINS,        // для создания полного SID группы администраторов
+            SECURITY_BUILTIN_DOMAIN_RID,    // СѓРєР°Р·С‹РІР°РµРј С‡Р°СЃС‚Рё SID
+            DOMAIN_ALIAS_RID_ADMINS,        // РґР»СЏ СЃРѕР·РґР°РЅРёСЏ РїРѕР»РЅРѕРіРѕ SID РіСЂСѓРїРїС‹ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂРѕРІ
             0, 0, 0, 0, 0, 0,
             &pSidAdmin))
         {
@@ -76,19 +76,19 @@ void block_files()
         }
 
 
-        // создаём DACL, разрешающий только админам доступ к файлу
+        // СЃРѕР·РґР°С‘Рј DACL, СЂР°Р·СЂРµС€Р°СЋС‰РёР№ С‚РѕР»СЊРєРѕ Р°РґРјРёРЅР°Рј РґРѕСЃС‚СѓРї Рє С„Р°Р№Р»Сѓ
         PACL pDacl = nullptr;
         EXPLICIT_ACCESSW ea = { 0 };
 
-        // настраиваем ACE
+        // РЅР°СЃС‚СЂР°РёРІР°РµРј ACE
         ea.grfAccessPermissions = GENERIC_ALL;
         ea.grfAccessMode = SET_ACCESS;
         ea.grfInheritance = NO_INHERITANCE;
-        ea.Trustee.TrusteeForm = TRUSTEE_IS_SID; // Форма структуры - строка
-        ea.Trustee.TrusteeType = TRUSTEE_IS_GROUP; // группа админов
+        ea.Trustee.TrusteeForm = TRUSTEE_IS_SID; // Р¤РѕСЂРјР° СЃС‚СЂСѓРєС‚СѓСЂС‹ - СЃС‚СЂРѕРєР°
+        ea.Trustee.TrusteeType = TRUSTEE_IS_GROUP; // РіСЂСѓРїРїР° Р°РґРјРёРЅРѕРІ
         ea.Trustee.ptstrName = (LPWSTR)pSidAdmin;
 
-        // создаём ACL
+        // СЃРѕР·РґР°С‘Рј ACL
         if (SetEntriesInAclW(1, &ea, nullptr, &pDacl) != ERROR_SUCCESS)
         {
             throw std::exception("Can't reate ACL!");
@@ -98,7 +98,7 @@ void block_files()
         DWORD result = SetNamedSecurityInfoW(
             obj_name,
             SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, // 2-й флаг отключает наследование
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, // 2-Р№ С„Р»Р°Рі РѕС‚РєР»СЋС‡Р°РµС‚ РЅР°СЃР»РµРґРѕРІР°РЅРёРµ
             nullptr, nullptr,
             pDacl,
             nullptr);
@@ -121,22 +121,22 @@ void block_files()
         std::cout << "Unhandled exception!" << std::endl;
     }
 
-    //!! не забыть закрыть дескрипторы и очистить память!
+    //!! РЅРµ Р·Р°Р±С‹С‚СЊ Р·Р°РєСЂС‹С‚СЊ РґРµСЃРєСЂРёРїС‚РѕСЂС‹ Рё РѕС‡РёСЃС‚РёС‚СЊ РїР°РјСЏС‚СЊ!
 }
 
 void unblock_files()
 {
     try
     {
-        // настраиваем имя файла
-        std::wstring f_path = L"F:/ФАЙЛЫ/4.txt";
+        // РЅР°СЃС‚СЂР°РёРІР°РµРј РёРјСЏ С„Р°Р№Р»Р°
+        std::wstring f_path = L"F:/Р¤РђР™Р›Р«/4.txt";
         std::vector<wchar_t> f_path_buf(f_path.begin(), f_path.end());
         f_path_buf.push_back(L'\0');
-        // получаем wchar_t*
+        // РїРѕР»СѓС‡Р°РµРј wchar_t*
         wchar_t* obj_name = f_path_buf.data();
 
 
-        // создаём SID для группы "Все" (Everyone)
+        // СЃРѕР·РґР°С‘Рј SID РґР»СЏ РіСЂСѓРїРїС‹ "Р’СЃРµ" (Everyone)
         BYTE sidBuffer[SECURITY_MAX_SID_SIZE];
         PSID pEveryoneSID = (PSID)&sidBuffer;
         DWORD cbSid = sizeof(sidBuffer);
@@ -144,21 +144,21 @@ void unblock_files()
         {
             throw std::exception("Failed to create Everyone SID!");
         }
-        // создаём ACE, который запрещает всё для Everyone
+        // СЃРѕР·РґР°С‘Рј ACE, РєРѕС‚РѕСЂС‹Р№ Р·Р°РїСЂРµС‰Р°РµС‚ РІСЃС‘ РґР»СЏ Everyone
         EXPLICIT_ACCESSW ea = { 0 };
-        ea.grfAccessPermissions = GENERIC_ALL;   // полный доступ
-        ea.grfAccessMode = SET_ACCESS;          // запретить
+        ea.grfAccessPermissions = GENERIC_ALL;   // РїРѕР»РЅС‹Р№ РґРѕСЃС‚СѓРї
+        ea.grfAccessMode = SET_ACCESS;          // Р·Р°РїСЂРµС‚РёС‚СЊ
         ea.grfInheritance = NO_INHERITANCE;
         ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
         ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
         ea.Trustee.ptstrName = (LPWSTR)pEveryoneSID;
-        // создаём новый DACL
+        // СЃРѕР·РґР°С‘Рј РЅРѕРІС‹Р№ DACL
         PACL pDacl = nullptr;
         if (SetEntriesInAclW(1, &ea, nullptr, &pDacl) != ERROR_SUCCESS)
         {
             throw std::exception("Can't create ACL!");
         }
-        // применяем ACL к файлу + отключаем наследование
+        // РїСЂРёРјРµРЅСЏРµРј ACL Рє С„Р°Р№Р»Сѓ + РѕС‚РєР»СЋС‡Р°РµРј РЅР°СЃР»РµРґРѕРІР°РЅРёРµ
         DWORD result = SetNamedSecurityInfoW(
             obj_name,
             SE_FILE_OBJECT,
@@ -167,19 +167,19 @@ void unblock_files()
             pDacl,
             nullptr);
 
-        /*// указатель на security identifier для группы "администраторы"
+        /*// СѓРєР°Р·Р°С‚РµР»СЊ РЅР° security identifier РґР»СЏ РіСЂСѓРїРїС‹ "Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂС‹"
         PSID pSidAdmin = nullptr;
-        // структура предоставления полномочий верхнего уровня для SID
-        // SECURITY_NT_AUTHORITY (S-1-5) означает, что SID относится к NT Authority
-        // — стандартному источнику идентификаторов безопасности в Windows.
+        // СЃС‚СЂСѓРєС‚СѓСЂР° РїСЂРµРґРѕСЃС‚Р°РІР»РµРЅРёСЏ РїРѕР»РЅРѕРјРѕС‡РёР№ РІРµСЂС…РЅРµРіРѕ СѓСЂРѕРІРЅСЏ РґР»СЏ SID
+        // SECURITY_NT_AUTHORITY (S-1-5) РѕР·РЅР°С‡Р°РµС‚, С‡С‚Рѕ SID РѕС‚РЅРѕСЃРёС‚СЃСЏ Рє NT Authority
+        // вЂ” СЃС‚Р°РЅРґР°СЂС‚РЅРѕРјСѓ РёСЃС‚РѕС‡РЅРёРєСѓ РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂРѕРІ Р±РµР·РѕРїР°СЃРЅРѕСЃС‚Рё РІ Windows.
         SID_IDENTIFIER_AUTHORITY SIDAuthNT = SECURITY_NT_AUTHORITY;
 
-        // создаём SID для администраторов
+        // СЃРѕР·РґР°С‘Рј SID РґР»СЏ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂРѕРІ
         if (!AllocateAndInitializeSid(
             &SIDAuthNT,
             2,
-            SECURITY_BUILTIN_DOMAIN_RID,    // указываем части SID
-            DOMAIN_ALIAS_RID_ADMINS,        // для создания полного SID группы администраторов
+            SECURITY_BUILTIN_DOMAIN_RID,    // СѓРєР°Р·С‹РІР°РµРј С‡Р°СЃС‚Рё SID
+            DOMAIN_ALIAS_RID_ADMINS,        // РґР»СЏ СЃРѕР·РґР°РЅРёСЏ РїРѕР»РЅРѕРіРѕ SID РіСЂСѓРїРїС‹ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂРѕРІ
             0, 0, 0, 0, 0, 0,
             &pSidAdmin))
         {
@@ -187,19 +187,19 @@ void unblock_files()
         }
 
 
-        // создаём DACL, разрешающий только админам доступ к файлу
+        // СЃРѕР·РґР°С‘Рј DACL, СЂР°Р·СЂРµС€Р°СЋС‰РёР№ С‚РѕР»СЊРєРѕ Р°РґРјРёРЅР°Рј РґРѕСЃС‚СѓРї Рє С„Р°Р№Р»Сѓ
         PACL pDacl = nullptr;
         EXPLICIT_ACCESSW ea = { 0 };
 
-        // настраиваем ACE
+        // РЅР°СЃС‚СЂР°РёРІР°РµРј ACE
         ea.grfAccessPermissions = GENERIC_ALL;
         ea.grfAccessMode = SET_ACCESS;
         ea.grfInheritance = NO_INHERITANCE;
-        ea.Trustee.TrusteeForm = TRUSTEE_IS_SID; // Форма структуры - строка
-        ea.Trustee.TrusteeType = TRUSTEE_IS_GROUP; // группа админов
+        ea.Trustee.TrusteeForm = TRUSTEE_IS_SID; // Р¤РѕСЂРјР° СЃС‚СЂСѓРєС‚СѓСЂС‹ - СЃС‚СЂРѕРєР°
+        ea.Trustee.TrusteeType = TRUSTEE_IS_GROUP; // РіСЂСѓРїРїР° Р°РґРјРёРЅРѕРІ
         ea.Trustee.ptstrName = (LPWSTR)pSidAdmin;
 
-        // создаём ACL
+        // СЃРѕР·РґР°С‘Рј ACL
         if (SetEntriesInAclW(1, &ea, nullptr, &pDacl) != ERROR_SUCCESS)
         {
             throw std::exception("Can't reate ACL!");
@@ -209,7 +209,7 @@ void unblock_files()
         DWORD result = SetNamedSecurityInfoW(
             obj_name,
             SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, // 2-й флаг отключает наследование
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, // 2-Р№ С„Р»Р°Рі РѕС‚РєР»СЋС‡Р°РµС‚ РЅР°СЃР»РµРґРѕРІР°РЅРёРµ
             nullptr, nullptr,
             pDacl,
             nullptr);
@@ -232,5 +232,5 @@ void unblock_files()
         std::cout << "Unhandled exception!" << std::endl;
     }
 
-    //!! не забыть закрыть дескрипторы и очистить память!
+    //!! РЅРµ Р·Р°Р±С‹С‚СЊ Р·Р°РєСЂС‹С‚СЊ РґРµСЃРєСЂРёРїС‚РѕСЂС‹ Рё РѕС‡РёСЃС‚РёС‚СЊ РїР°РјСЏС‚СЊ!
 }
