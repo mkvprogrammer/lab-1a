@@ -18,11 +18,13 @@ static bool check_file(std::wstring file_name)
         return false;
     }
 
+    file.close();
+
     return true;
 }
 
 
-static std::wstring get_full_file_name(std::wstring file_name)
+static std::wstring get_full_file_name(const std::wstring &file_name)
 {
     wchar_t exe_path[MAX_PATH];
     // получаем полный путь к .exe
@@ -47,6 +49,31 @@ static std::wstring get_full_file_name(std::wstring file_name)
     std::wstring file_path = dir + std::wstring(L"\\") + file_name;
 
     return file_path;
+}
+
+
+std::wstring get_full_path_to_file(const std::wstring& file_name)
+{
+    try
+    {
+        return get_full_file_name(file_name);
+    }
+    catch (const std::exception& ex)
+    {
+        //MessageBoxA(NULL, ex.what(), "Error!", MB_ICONERROR);
+        std::cerr << ex.what() << std::endl;
+
+        throw std::exception("Error in file_names_handler.get_full_path_to_file");
+    }
+    catch (...)
+    {
+        /*MessageBoxA(NULL, "Unhandled exception!",
+            "Error!", MB_ICONERROR);
+        */
+        std::cerr << "[!]: Unhandled exception while entering file names!" << std::endl;
+
+        throw std::exception("Error in file_names_handler.get_full_path_to_file");
+    }
 }
 
 
