@@ -10,17 +10,19 @@
 #include "stdio.h"
 #include "conio.h"
 
+const std::wstring SDDL_FOR_OWNER = L"D:(A;;FA;;;OW)";
+
 
 int authorithation(std::wstring &password_hash, std::vector<std::wstring> &file_names, const std::wstring& save_file_name = SAVE_FILE_NAME)
 {
     std::wstring file_path = get_full_path_to_file(save_file_name);
 
-    std::wstring sddl = L"D:(A;;FA;;;OW)"; // доступ только владельцу файла
+    //std::wstring sddl = L"D:(A;;FA;;;OW)"; // доступ только владельцу файла
 
     try
     {
         // разблокируем файл
-        unblock_file(sddl, file_path);
+        unblock_file(SDDL_FOR_OWNER, file_path);
     }
     catch (...)
     {
@@ -80,53 +82,177 @@ int main(int argc, char** argv)
     std::locale::global(std::locale(""));  // взять системную локаль
     std::wcin.imbue(std::locale());
     std::wcout.imbue(std::locale());
-
-
+;
     std::wstring password_hash;
     std::vector<std::wstring> file_names;
     std::wstring save_file_name = SAVE_FILE_NAME;
+    std::wstring save_file_path = get_full_path_to_file(save_file_name);
     int res;
-    // aутентификация и авторизация
-    while (true)
-    {
-        res = authorithation(password_hash, file_names, save_file_name);
 
-        if (res == 1)
+    try
+    {
+        // aутентификация и авторизация
+        while (true)
         {
-            std::cout << "You have successfully logged into the program!\n";
-            break;
+            res = authorithation(password_hash, file_names, save_file_name);
+
+            if (res == 1)
+            {
+                std::cout << "You have successfully logged into the program!\n";
+                break;
+            }
+            else if (res == -1)
+            {
+                return 0;
+            }
+            else if (res == 2)
+            {
+                std::cout << "You have successfully logged into the program!\n";
+                // сохраняем пароль в файл
+                write_data_to_file(password_hash, file_names, save_file_name);
+                // блокируем файл
+                block_file(save_file_path);
+                break;
+            }
+            else
+            {
+                std::cout << "Incorrect password! You can try again.\n";
+            }
         }
-        else if (res == -1)
+
+        // после авторизации
+        bool flag = true;
+        while (flag)
         {
-            return 0;
+            printf(
+                "\n"
+                "1 - Add files to the block list\n"
+                "2 - Remove file from the block list\n"
+                "3 - Show block list\n"
+                "4 - Clear block list\n"
+                "5 - Change password\n"
+                "0 - Exit"
+            );
+            std::cout << std::endl;
+
+            switch (_getwch())
+            {
+            case '0':
+                // открываем доступ к файлу
+                unblock_file(SDDL_FOR_OWNER, save_file_path);
+                write_data_to_file(password_hash, file_names, save_file_name);
+                // блокируем файл
+                block_file(save_file_path);
+                flag = false;
+                break;
+
+            case '1':
+            {
+                std::cout << std::endl;
+                std::vector<std::wstring> tmp_file_names;
+                entering_file_names(tmp_file_names);
+                file_names.insert(file_names.end(), tmp_file_names.begin(), tmp_file_names.end());
+                // открываем доступ к файлу
+                unblock_file(SDDL_FOR_OWNER, save_file_path);
+                write_data_to_file(password_hash, file_names, save_file_name);
+                // блокируем файл
+                block_file(save_file_path);
+                std::cout << "\nThe file(s) were successfully added to the block list!" << std::endl;
+                break;
+            }
+            case '2':
+            {
+                std::cout << "\nIndex of the file you want to delete: ";
+                int index = 0;
+                std::cin >> index;
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                if (index < 0 || index >= file_names.size())
+                {
+                    std::cout << "Invalid index!" << std::endl;
+                    break;
+                }
+                auto iter = file_names.cbegin();
+                iter += index;
+                file_names.erase(iter);
+                // открываем доступ к файлу
+                unblock_file(SDDL_FOR_OWNER, save_file_path);
+                write_data_to_file(password_hash, file_names, save_file_name);
+                // блокируем файл
+                block_file(save_file_path);
+                std::cout << "\nFile was saccessfully deleted!" << std::endl;
+                break;
+            }
+            case '3':
+                std::cout << "\n=======List of blocked files=======\n";
+                for (size_t i = 0; i < file_names.size(); ++i)
+                {
+                    std::wcout << "   " << i + 1 << ": " << file_names[i] << std::endl;
+                }
+                std::cout << "===================================" << std::endl;
+                break;
+
+            case '4':
+                // очищаем список заблокированных файлов
+                file_names.clear();
+                // открываем доступ к файлу
+                unblock_file(SDDL_FOR_OWNER, save_file_path);
+                write_data_to_file(password_hash, file_names, save_file_name);
+                // блокируем файл
+                block_file(save_file_path);
+                std::cout << "\nThe block list has been successfully cleared!" << std::endl;
+                break;
+
+            case '5':
+            {
+                std::wstring password;
+                std::cout << "\nEnter new password: ";
+                std::getline(std::wcin, password);
+                password_hash = generate_hash(password);
+                // открываем доступ к файлу
+                unblock_file(SDDL_FOR_OWNER, save_file_path);
+                write_data_to_file(password_hash, file_names, save_file_name);
+                // блокируем файл
+                block_file(save_file_path);
+                std::cout << "\nThe password has been successfully changed!" << std::endl;
+                break;
+            }
+            default:
+                std::cout << "\nUnknow choise!" << std::endl;
+                break;
+            }
+        }
+
+        /*if (res == 1)
+        {
+            //menu();
+            for (size_t i = 0; i < file_names.size(); ++i)
+                std::wcout << file_names[i] << std::endl;
         }
         else if (res == 2)
         {
-            std::cout << "You have successfully logged into the program!\n";
-            break;
-        }
-        else
-        {
-            std::cout << "Incorrect password! You can try again.\n";
-        }
+            //start_menu();
+            entering_file_names(file_names);
+            write_data_to_file(password_hash, file_names);
+        }*/
     }
-
-    // после авторизации
-
-    if (res == 1)
+    catch (const std::exception& ex)
     {
-        //menu();
-        for (size_t i = 0; i < file_names.size(); ++i)
-            std::wcout << file_names[i] << std::endl;
+        //MessageBoxA(NULL, ex.what(), "Error!", MB_ICONERROR);
+        std::cerr << ex.what() << std::endl;
+
+        return -1; // код ошибки
     }
-    else if (res == 2)
+    catch (...)
     {
-        //start_menu();
-        entering_file_names(file_names);
-        write_data_to_file(password_hash, file_names);
+        /*MessageBoxA(NULL, "Unhandled exception!",
+            "Error!", MB_ICONERROR);
+        */
+        std::cerr << "[!]: Unhandled exception while unblocking file!" << std::endl;
+        
+        return -1; // код ошибки
     }
 
-    std::cout << "end\n";
+    std::cout << "Successfully end!\n";
 
     return 0;
 }

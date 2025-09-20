@@ -165,7 +165,7 @@ int block_file(std::wstring f_path)
 
 
 // разблокировщик файла
-int unblock_file(std::wstring sddl, std::wstring f_path)
+int unblock_file(const std::wstring sddl, std::wstring f_path)
 {
     if (sddl.empty())
         std::exception("SDDL string is empty!");
