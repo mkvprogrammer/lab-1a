@@ -5,8 +5,10 @@
 #include <string>
 #include <codecvt>
 
+#include "file_names_handler.h"
 
-bool check_file(std::wstring file_name)
+
+static bool check_file(std::wstring file_name)
 {
     std::ifstream file(file_name.c_str());
 
@@ -20,7 +22,7 @@ bool check_file(std::wstring file_name)
 }
 
 
-std::wstring get_full_file_name(std::wstring file_name)
+static std::wstring get_full_file_name(std::wstring file_name)
 {
     wchar_t exe_path[MAX_PATH];
     // получаем полный путь к .exe
@@ -98,11 +100,10 @@ int entering_file_names(std::vector<std::wstring>& file_names)
 }
 
 
-int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_names)
+int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_names, std::wstring file_name)
 {
     try
     {
-        std::wstring file_name = L"template.txt";
         file_name = get_full_file_name(file_name);
 
         std::wofstream file(file_name, std::ios::out | std::ios::trunc);
@@ -116,7 +117,7 @@ int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_na
         file.imbue(std::locale(file.getloc(),
             new std::codecvt_utf8<wchar_t>));
 
-        std::cout << "Data writes to file\n";
+        std::cout << "Writing data to a file\n";
 
         file << password << "\n";
         /*for (const auto& name : file_names)
@@ -151,11 +152,10 @@ int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_na
 }
 
 
-int read_data_from_file(std::wstring& password, std::vector<std::wstring>& file_names)
+int read_data_from_file(std::wstring& password, std::vector<std::wstring>& file_names, std::wstring file_name)
 {
     try
     {
-        std::wstring file_name = L"template.txt";
         file_name = get_full_file_name(file_name);
 
         std::wifstream file(file_name, std::ios::in);

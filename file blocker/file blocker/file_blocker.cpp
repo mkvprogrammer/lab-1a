@@ -5,6 +5,8 @@
 #include <vector>
 #include <string>
 
+#include "file_blocker.h"
+
 // принимает путь до дирректории, где лежат файлы и имена данных файлов
 /*int block_files(std::wstring path_to_folder, std::vector<std::wstring>& files_names)
 {
@@ -79,7 +81,7 @@ std::wstring save_sddl(const std::wstring& path)
 
 
 // блокировщик файла
-int block_file(std::wstring f_path = L"F:/ФАЙЛЫ/4.txt")
+int block_file(std::wstring f_path)
 {
     PACL pDacl = nullptr;
 
@@ -163,7 +165,7 @@ int block_file(std::wstring f_path = L"F:/ФАЙЛЫ/4.txt")
 
 
 // разблокировщик файла
-int unblock_file(std::wstring sddl, std::wstring f_path = L"F:/ФАЙЛЫ/4.txt")
+int unblock_file(std::wstring sddl, std::wstring f_path)
 {
     if (sddl.empty())
         std::exception("SDDL string is empty!");
