@@ -49,7 +49,7 @@ std::wstring save_sddl(const std::wstring& path)
         if (strSDDL) LocalFree(strSDDL);
         if (pSD) LocalFree(pSD);
         
-        //std::cout << "Good!\n";
+        //std::wcout << result << std::endl;
         
         return result;
     }
@@ -164,6 +164,37 @@ int block_file(std::wstring f_path)
 }
 
 
+
+// блокировка списка файлов
+int block_files(const std::vector<std::wstring>& file_paths)
+{
+    try
+    {
+        for (size_t i = 0; i < file_paths.size(); ++i)
+            block_file(file_paths[i]);
+    }
+    catch (const std::exception& ex)
+    {
+        //MessageBoxA(NULL, ex.what(), "Error!", MB_ICONERROR);
+        std::cerr << ex.what() << std::endl;
+
+        throw std::exception("Error in file_blocker.block_file");
+    }
+    catch (...)
+    {
+        /*MessageBoxA(NULL, "Unhandled exception!",
+            "Error!", MB_ICONERROR);
+        */
+        std::cerr << "[!]: Unhandled exception while blocking files!" << std::endl;
+
+        throw std::exception("Error in file_blocker.block_files");
+    }
+
+    return 1;
+}
+
+
+
 // разблокировщик файла
 int unblock_file(const std::wstring sddl, std::wstring f_path)
 {
@@ -244,6 +275,35 @@ int unblock_file(const std::wstring sddl, std::wstring f_path)
         if (pSD) LocalFree(pSD);
 
         throw std::exception("Error in file_blocker.unblock_file");
+    }
+
+    return 1;
+}
+
+
+// разблокировка списка файлов
+int unblock_files(const std::vector<std::wstring>& file_paths, const std::vector<std::wstring>& file_sddls)
+{
+    try
+    {
+        for (size_t i = 0; i < file_paths.size(); ++i)
+            unblock_file(file_sddls[i], file_paths[i]);
+    }
+    catch (const std::exception& ex)
+    {
+        //MessageBoxA(NULL, ex.what(), "Error!", MB_ICONERROR);
+        std::cerr << ex.what() << std::endl;
+
+        throw std::exception("Error in file_blocker.unblock_files");
+    }
+    catch (...)
+    {
+        /*MessageBoxA(NULL, "Unhandled exception!",
+            "Error!", MB_ICONERROR);
+        */
+        std::cerr << "[!]: Unhandled exception while unblocking files!" << std::endl;
+
+        throw std::exception("Error in file_blocker.unblock_files");
     }
 
     return 1;

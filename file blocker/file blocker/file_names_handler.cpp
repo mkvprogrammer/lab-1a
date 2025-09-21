@@ -120,7 +120,10 @@ int entering_file_names(std::vector<std::wstring>& file_names)
                         if (check_file(file_path) &&
                             std::find(file_names.begin(), file_names.end(), file_path) == file_names.end())
                         {
-                            file_names.push_back(file_path);
+                            if(!file_names.empty() && file_names.back() != file_path)
+                                file_names.push_back(file_path);
+                            else if(file_names.empty())
+                                file_names.push_back(file_path);
                         }
                     }
                 } while (FindNextFileW(hFind, &find_data));
@@ -151,7 +154,7 @@ int entering_file_names(std::vector<std::wstring>& file_names)
 }
 
 
-int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_names, std::wstring file_name)
+int write_data_to_file_2(std::wstring password, std::vector<std::wstring>& file_names, std::wstring file_name)
 {
     try
     {
@@ -203,7 +206,131 @@ int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_na
 }
 
 
-int read_data_from_file(std::wstring& password, std::vector<std::wstring>& file_names, std::wstring file_name)
+
+int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_names, std::vector<std::wstring>& file_sddls, std::wstring file_name)
+{
+    try
+    {
+        file_name = get_full_file_name(file_name);
+
+        std::wofstream file(file_name, std::ios::out | std::ios::trunc);
+
+        if (!file.is_open())
+        {
+            throw std::exception("[!]: Error open file!");
+        }
+
+        // Устанавливаем локаль UTF-8
+        file.imbue(std::locale(file.getloc(),
+            new std::codecvt_utf8<wchar_t>));
+
+        std::cout << "Writing data to a file\n";
+
+        file << password << "\n";
+        /*for (const auto& name : file_names)
+        {
+            file << name << L"\n";
+        }*/
+        for (size_t i = 0; i < file_names.size(); ++i)
+            file << file_names[i] << ";" << file_sddls[i] << L"\n";
+
+        std::cout << "Data recording completed\n";
+
+        if (file) file.close();
+    }
+    catch (const std::exception& ex)
+    {
+        //MessageBoxA(NULL, ex.what(), "Error!", MB_ICONERROR);
+        std::cerr << ex.what() << std::endl;
+
+        throw std::exception("Error in file_names_handler.write_data_to_file");
+    }
+    catch (...)
+    {
+        /*MessageBoxA(NULL, "Unhandled exception!",
+            "Error!", MB_ICONERROR);
+        */
+        std::cerr << "[!]: Unhandled exception while data writing to file!" << std::endl;
+
+        throw std::exception("Error in file_names_handler.write_data_to_file");
+    }
+
+    return 1;
+}
+
+
+int read_data_from_file(std::wstring& password, std::vector<std::wstring>& file_names, std::vector<std::wstring>& file_sddls, std::wstring file_name)
+{
+    try
+    {
+        file_name = get_full_file_name(file_name);
+
+        std::wifstream file(file_name, std::ios::in);
+
+        if (!file.is_open())
+        {
+            throw std::exception("[!]: Error open file!");
+        }
+
+        // Устанавливаем локаль UTF-8
+        file.imbue(std::locale(file.getloc(),
+            new std::codecvt_utf8<wchar_t>));
+
+        std::cout << "Reading data from file\n";
+
+        std::getline(file, password);
+        std::wstring file_path;
+        while (std::getline(file, file_path))
+        {
+            if (!file_path.empty())  // игнорируем пустые строки
+            {
+                std::wstring tmp_file_path, tmp_file_sddl;
+                size_t sep_ind = std::find(file_path.begin(), file_path.end(), L';') - file_path.begin();
+
+                if (sep_ind == file_path.size()-1)
+                {
+                    const std::wstring SDDL_FOR_OWNER = L"D:(A;;FA;;;OW)";
+                    file_sddls.push_back(SDDL_FOR_OWNER);
+                    file_names.push_back(file_path);
+                }
+                else
+                {
+                    tmp_file_path = file_path.substr(0, sep_ind);
+                    tmp_file_sddl = file_path.substr(sep_ind + 1); // от sep_ind+2 и до конца
+                    //std::wcout << L"  * name: " << tmp_file_path << std::endl;
+                    //std::wcout << L"  * sddl: " << tmp_file_sddl << std::endl;
+                    file_sddls.push_back(tmp_file_sddl);
+                    file_names.push_back(tmp_file_path);
+                }
+            }
+        }
+
+        std::cout << "Data read successfully\n";
+
+        if (file) file.close();
+    }
+    catch (const std::exception& ex)
+    {
+        //MessageBoxA(NULL, ex.what(), "Error!", MB_ICONERROR);
+        std::cerr << ex.what() << std::endl;
+
+        throw std::exception("Error in file_names_handler.read_data_from_file");
+    }
+    catch (...)
+    {
+        /*MessageBoxA(NULL, "Unhandled exception!",
+            "Error!", MB_ICONERROR);
+        */
+        std::cerr << "[!]: Unhandled exception while data writing to file!" << std::endl;
+
+        throw std::exception("Error in file_names_handler.read_data_from_file");
+    }
+
+    return 1;
+}
+
+
+int read_data_from_file_2(std::wstring& password, std::vector<std::wstring>& file_names, std::wstring file_name)
 {
     try
     {
