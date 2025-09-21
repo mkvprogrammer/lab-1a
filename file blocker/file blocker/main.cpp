@@ -149,9 +149,6 @@ int main(int argc, char** argv)
             case '1':
             {
                 std::cout << std::endl;
-                //std::vector<std::wstring> tmp_file_names;
-                //entering_file_names(tmp_file_names);
-                //file_names.insert(file_names.end(), tmp_file_names.begin(), tmp_file_names.end());
                 entering_file_names(file_names);
 
                 // получаем sddl всех файлов
@@ -273,55 +270,3 @@ int main(int argc, char** argv)
 
     return 0;
 }
-
-
-//void test_func()
-//{
-//    std::wstring sddl;
-//
-//    std::wstring file_path = L"F:/ФАЙЛЫ/4.txt";
-//    std::vector<std::wstring> file_names;
-//    std::wstring password_hash = generate_hash(L"абвг");
-//
-//
-//    entering_file_names(file_names);
-//    write_data_to_file(password_hash, file_names);
-//
-//    file_names.clear();
-//
-//    read_data_from_file(password_hash, file_names);
-//
-//    std::cout << "Input password: ";
-//    std::wstring password;
-//    std::wcin >> password;
-//
-//    if (check_pasword(password, password_hash))
-//        std::cout << "OK!\n";
-//    else
-//        std::cout << "Incorrect password!";
-//
-//    while (true)
-//    {
-//        printf(
-//            "\n"
-//            "1 - заблокировать доступ\n"
-//            "2 - разблокировать доступ\n"
-//        );
-//
-//        switch (_getwch())
-//        {
-//        case '1':
-//            sddl = save_sddl(file_path);
-//            block_file(file_path);
-//            std::cout << "доступ заблокирован!\n";
-//            break;
-//        case '2':
-//            unblock_file(sddl, file_path);
-//            std::cout << "доступ разблокирован!\n";
-//            break;
-//        default:
-//            std::cout << "неизветсная команда!\n";
-//            break;
-//        }
-//    }
-//}

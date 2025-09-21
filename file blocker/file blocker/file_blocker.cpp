@@ -7,13 +7,6 @@
 
 #include "file_blocker.h"
 
-// принимает путь до дирректории, где лежат файлы и имена данных файлов
-/*int block_files(std::wstring path_to_folder, std::vector<std::wstring>& files_names)
-{
-
-
-    return 0;
-}*/
 
 // сохранить текущий SDDL в файл
 std::wstring save_sddl(const std::wstring& path)

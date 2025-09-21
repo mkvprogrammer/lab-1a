@@ -227,10 +227,7 @@ int write_data_to_file(std::wstring password, std::vector<std::wstring>& file_na
         std::cout << "Writing data to a file\n";
 
         file << password << "\n";
-        /*for (const auto& name : file_names)
-        {
-            file << name << L"\n";
-        }*/
+
         for (size_t i = 0; i < file_names.size(); ++i)
             file << file_names[i] << ";" << file_sddls[i] << L"\n";
 
