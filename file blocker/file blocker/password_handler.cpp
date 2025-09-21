@@ -6,6 +6,7 @@
 
 #pragma warning(disable : 4996)
 
+
 std::wstring generate_hash(const std::wstring& message)
 {
     // преобразуем wstring в string

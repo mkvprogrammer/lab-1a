@@ -82,7 +82,7 @@ int entering_file_names(std::vector<std::wstring>& file_names)
     std::wcout << L"Enter the names of the files you want to block: \n";
     std::wcout << L"-----------------------------------------------\n";
 
-    std::wstring file_name = L"";
+    std::wstring input_name = L"";
     unsigned int i = 0;
 
     try
@@ -93,16 +93,40 @@ int entering_file_names(std::vector<std::wstring>& file_names)
             std::cout << i << ": ";
             i += 1;
             //std::wcin >> file_name;
-            std::getline(std::wcin, file_name); // читает всю строку, включая пустую
+            std::getline(std::wcin, input_name); // читает всю строку, включая пустую
 
-            file_name = get_full_file_name(file_name);
+            std::wstring full_pattern = get_full_file_name(input_name);
 
-            if (check_file(file_name))
-                file_names.push_back(file_name);
-            else if (file_name != end)
-                std::cerr << "[*]: A file with this name does not exist!" << std::endl;
+            if (full_pattern == end) // пустой ввод — конец
+                break;
 
-        } while (file_name != end);
+            WIN32_FIND_DATAW find_data;
+            HANDLE hFind = FindFirstFileW(full_pattern.c_str(), &find_data);
+
+            if (hFind == INVALID_HANDLE_VALUE)
+            {
+                std::wcerr << L"[*]: No files matching pattern: " << input_name << std::endl;
+            }
+            else
+            {
+                do
+                {
+                    // если найденный файл не является директорией
+                    if (!(find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                    {
+                        std::wstring dir = full_pattern.substr(0, full_pattern.find_last_of(L"\\/"));
+                        std::wstring file_path = dir + L"\\" + find_data.cFileName;
+
+                        if (check_file(file_path) &&
+                            std::find(file_names.begin(), file_names.end(), file_path) == file_names.end())
+                        {
+                            file_names.push_back(file_path);
+                        }
+                    }
+                } while (FindNextFileW(hFind, &find_data));
+                FindClose(hFind);
+            }
+        } while (true);
     }
     catch (const std::exception& ex)
     {

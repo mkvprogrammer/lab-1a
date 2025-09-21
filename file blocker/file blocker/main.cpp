@@ -98,7 +98,7 @@ int main(int argc, char** argv)
 
             if (res == 1)
             {
-                std::cout << "You have successfully logged into the program!\n";
+                std::cout << "\nYou have successfully logged into the program!\n";
                 break;
             }
             else if (res == -1)
@@ -107,7 +107,7 @@ int main(int argc, char** argv)
             }
             else if (res == 2)
             {
-                std::cout << "You have successfully logged into the program!\n";
+                std::cout << "\nYou have successfully logged into the program!\n";
                 // сохраняем пароль в файл
                 write_data_to_file(password_hash, file_names, save_file_name);
                 // блокируем файл
@@ -149,9 +149,10 @@ int main(int argc, char** argv)
             case '1':
             {
                 std::cout << std::endl;
-                std::vector<std::wstring> tmp_file_names;
-                entering_file_names(tmp_file_names);
-                file_names.insert(file_names.end(), tmp_file_names.begin(), tmp_file_names.end());
+                //std::vector<std::wstring> tmp_file_names;
+                //entering_file_names(tmp_file_names);
+                //file_names.insert(file_names.end(), tmp_file_names.begin(), tmp_file_names.end());
+                entering_file_names(file_names);
                 // открываем доступ к файлу
                 unblock_file(SDDL_FOR_OWNER, save_file_path);
                 write_data_to_file(password_hash, file_names, save_file_name);
