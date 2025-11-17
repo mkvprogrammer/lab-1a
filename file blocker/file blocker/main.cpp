@@ -1,16 +1,33 @@
-﻿#include <iostream>
+﻿#define _CRT_SECURE_NO_WARNINGS
+#define NOMINMAX
+#include <iostream>
 #include <vector>
 #include <locale>
 #include <fstream>
 #include <string>
+#include <windows.h>
+#include <winreg.h>
+#include <ntstatus.h>
+#include <bcrypt.h>
+#pragma comment(lib, "bcrypt.lib")
+#include <openssl/pem.h>
+#include <openssl/evp.h>
+#include <stdio.h>
+
+#define APR_DECLARE_NONSTD(type)    type
+#include <openssl/applink.c>
+
 
 #include "file_blocker.h"
 #include "file_names_handler.h"
 #include "password_handler.h"
-#include "stdio.h"
 #include "conio.h"
 
 const std::wstring SDDL_FOR_OWNER = L"D:(A;;FA;;;OW)";
+
+#ifndef NT_SUCCESS
+#define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
+#endif
 
 
 int authorithation(std::wstring &password_hash, std::vector<std::wstring> &file_names, std::vector<std::wstring>& file_sddls, const std::wstring& save_file_name = SAVE_FILE_NAME)
@@ -76,17 +93,190 @@ int authorithation(std::wstring &password_hash, std::vector<std::wstring> &file_
 }
 
 
-int main(int argc, char** argv)
+// чтение файла как байтов
+std::vector<unsigned char> read_file(const std::wstring& filename)
+{
+    // открываем файл
+    std::ifstream file(filename/*utf8_filename"F:\\УЧЁБА\\ИНСТИТУТ\\3 курс\\1 семестр\\ТиМП\\Новая папка\\sys.tat"*/, std::ios::binary);
+    if (!file.is_open())
+    {
+        throw std::runtime_error("[!]: Failed to open data file!");
+    }
+
+    return std::vector<unsigned char>(
+        std::istreambuf_iterator<char>(file),
+        std::istreambuf_iterator<char>()
+    );
+}
+
+
+
+// чтение подписи из реестра Windows
+bool read_signature_from_registry(const std::wstring reg_name, std::vector<BYTE>& out_signature)
+{
+    HKEY hKey;
+    std::vector<unsigned char> signature;
+
+    const std::wstring reg_path = L"SOFTWARE\\" + reg_name;
+
+    // открываем ключ: HKEY_CURRENT_USER\SOFTWARE\Mateykovich
+    LONG result = RegOpenKeyEx(HKEY_CURRENT_USER,
+        reg_path.c_str(),
+        0, KEY_READ, &hKey);
+
+    if (result != ERROR_SUCCESS)
+    {
+        std::cerr << "[!]: Failed to open registry key!\n";
+        std::cerr << "[*]: Make sure it exists and contains a value 'signature'.\n";
+        return false;
+        //return {};
+    }
+
+    // получаем размер данных
+    DWORD type, size = 0;
+    result = RegQueryValueEx(hKey, L"signature", nullptr, &type, nullptr, &size);
+    if (result != ERROR_SUCCESS || type != REG_BINARY)
+    {
+        std::cerr << "[!]: The value 'signature' was not found or is not binary!\n";
+        RegCloseKey(hKey);
+        return false;
+        //return {};
+    }
+
+    // выделяем память и читаем подпись
+    signature.resize(size);
+    result = RegQueryValueEx(hKey, L"signature", nullptr, nullptr, signature.data(), &size);
+    RegCloseKey(hKey);
+
+    if (result != ERROR_SUCCESS)
+    {
+        std::cerr << "[!]: Error reading value of 'signature'..\n";
+        return false;
+        //return {};
+    }
+
+    std::cout << "The signature was successfully read from the registry (" << signature.size() << " bytes)\n";
+    out_signature = signature;
+    return true;
+    //return signature;
+}
+
+
+// проверка подписи файла
+int check_file_signature(
+    const std::wstring reg_name, const std::wstring file_path,
+    const std::wstring pub_key_path
+)
+{
+    // чтение файла с данными (подпись которого проверяется)
+    std::vector<unsigned char> data;
+    try
+    {
+        data = read_file(file_path);
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << e.what() << std::endl;
+        return -1;
+    }
+
+    // чтение публичного ключа из PEM
+    FILE* fp = _wfopen(pub_key_path.c_str(), L"r");
+    if (!fp)
+    {
+        std::cerr << "[!]: Public key file not found!\n";
+        return -1;
+    }
+
+    EVP_PKEY* pubkey = PEM_read_PUBKEY(fp, nullptr, nullptr, nullptr);
+    fclose(fp);
+
+    if (!pubkey)
+    {
+        std::cerr << "[!]: Failed to load public key!\n";
+        return -1;
+    }
+
+    // чтение подписи
+    std::vector<unsigned char> signature;
+    read_signature_from_registry(reg_name, signature);
+    if (signature.empty())
+    {
+        std::cerr << "[!]: Signature missing!\n";
+        return -1;
+    }
+
+    // проверка подписи
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    if (!ctx)
+    {
+        std::cerr << "[!]: Failed to create context!\n";
+        EVP_PKEY_free(pubkey);
+        return -1;
+    }
+
+    int result = 0;
+
+    if (EVP_DigestVerifyInit(ctx, nullptr, EVP_sha256(), nullptr, pubkey) <= 0 ||
+        (result = EVP_DigestVerify(ctx,
+            signature.data(),
+            signature.size(),
+            data.data(),
+            data.size())) <= 0)
+    {
+       //std::cout << "Подпись НЕ действительна!" << std::endl;
+       result = 0;
+    }
+    else
+    {
+        //std::cout << "Подпись действительна!" << std::endl;
+        result = 1;
+    }
+
+    // очистка
+    EVP_MD_CTX_free(ctx);
+    EVP_PKEY_free(pubkey);
+
+    return result;
+}
+
+// UTF-8 байты в строку
+std::wstring utf8_to_wstring(const std::vector<unsigned char>& utf8_bytes) {
+    if (utf8_bytes.empty()) return L"";
+
+    int size = MultiByteToWideChar(CP_UTF8, 0, (const char*)utf8_bytes.data(), (int)utf8_bytes.size(), nullptr, 0);
+    if (size <= 0) return L"";
+
+    std::wstring wstr(size, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, (const char*)utf8_bytes.data(), (int)utf8_bytes.size(), &wstr[0], size);
+    return wstr;
+}
+
+
+int wmain(int argc, wchar_t** argv)
 {
     std::locale::global(std::locale(""));  // взять системную локаль
     std::wcin.imbue(std::locale());
     std::wcout.imbue(std::locale());
-;
+    ;
     std::wstring password_hash;
     std::vector<std::wstring> file_names, file_sddls;
     std::wstring save_file_name = SAVE_FILE_NAME;
     std::wstring save_file_path = get_full_path_to_file(save_file_name);
     int res;
+
+
+    if (argc != 2) {
+        std::wcerr << L"Write: secur.exe <путь_к_sys.tat>" << std::endl;
+        return 1;
+    }
+    std::wstring folder_path = argv[1];
+    std::wstring sys_tat_path = folder_path + std::wstring(L"\\sys.tat");
+    std::wstring pub_key_path = folder_path + std::wstring(L"\\public_key.pem");
+
+    //std::wcout << folder_path << std::endl;
+    //std::wcout << sys_tat_path << std::endl;
+    //std::wcout << pub_key_path << std::endl;
 
     try
     {
@@ -120,134 +310,72 @@ int main(int argc, char** argv)
         }
 
         // после авторизации
-        bool flag = true;
-        while (flag)
+        // программа работает первый раз
+        if (res == 2)
         {
-            printf(
-                "\n"
-                "1 - Add files to the block list\n"
-                "2 - Remove file from the block list\n"
-                "3 - Show block list\n"
-                "4 - Clear block list\n"
-                "5 - Change password\n"
-                "0 - Exit"
-            );
-            std::cout << "\n   Count of blocked files: " << file_names.size() << std::endl;
-
-            switch (_getwch())
-            {
-            case '0':
-                // открываем доступ к файлу
-                unblock_file(SDDL_FOR_OWNER, save_file_path);
-                write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
-                block_files(file_names);
-                // блокируем файл
-                block_file(save_file_path);
-                flag = false;
-                break;
-
-            case '1':
-            {
-                std::cout << std::endl;
-                entering_file_names(file_names);
-
-                // получаем sddl всех файлов
-                for (size_t i = file_sddls.size(); i < file_names.size(); ++i)
-                {
-                    file_sddls.push_back(save_sddl(file_names[i]));
-                    //std::wcout << L"  * sddl: " << file_sddls[i] << std::endl;
-                }
-                // открываем доступ к файлу
-                unblock_file(SDDL_FOR_OWNER, save_file_path);
-                write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
-                block_files(file_names);
-                // блокируем файл
-                block_file(save_file_path);
-                std::cout << "\nThe file(s) were successfully added to the block list!" << std::endl;
-                break;
-            }
-            case '2':
-            {
-                std::cout << "\nIndex of the file you want to delete: ";
-                int index = 0;
-                std::cin >> index;
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                if (index < 0 || index >= file_names.size())
-                {
-                    std::cout << "Invalid index!" << std::endl;
-                    break;
-                }
-                // разблокируем указанный файл
-                unblock_file(file_sddls[index], file_names[index]);
-                // уберём этот файл из списка
-                auto iter_fn = file_names.cbegin();
-                auto iter_fs = file_sddls.cbegin();
-                iter_fn += index;
-                iter_fs += index;
-                file_names.erase(iter_fn);
-                file_sddls.erase(iter_fs);
-                // открываем доступ к файлу
-                unblock_file(SDDL_FOR_OWNER, save_file_path);
-                write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
-                // блокируем файл
-                block_file(save_file_path);
-                std::cout << "\nFile was saccessfully deleted!" << std::endl;
-                break;
-            }
-            case '3':
-                std::cout << "\n=======List of blocked files=======\n";
-                for (size_t i = 0; i < file_names.size(); ++i)
-                {
-                    std::wcout << "   " << i + 1 << ": " << file_names[i] << std::endl;//<< ";" << file_sddls[i] << std::endl;
-                }
-                std::cout << "===================================" << std::endl;
-                break;
-
-            case '4':
-                unblock_files(file_names, file_sddls);
-                // очищаем список заблокированных файлов
-                file_names.clear();
-                file_sddls.clear();
-                // открываем доступ к файлу
-                unblock_file(SDDL_FOR_OWNER, save_file_path);
-                write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
-                // блокируем файл
-                block_file(save_file_path);
-                std::cout << "\nThe block list has been successfully cleared!" << std::endl;
-                break;
-
-            case '5':
-            {
-                std::wstring password;
-                std::cout << "\nEnter new password: ";
-                std::getline(std::wcin, password);
-                password_hash = generate_hash(password);
-                // открываем доступ к файлу
-                unblock_file(SDDL_FOR_OWNER, save_file_path);
-                write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
-                // блокируем файл
-                block_file(save_file_path);
-                std::cout << "\nThe password has been successfully changed!" << std::endl;
-                break;
-            }
-            default:
-                std::cout << "\nUnknow choise!" << std::endl;
-                break;
-            }
+            file_names.push_back(sys_tat_path);
+            // получаем sddl файла .tat
+            file_sddls.push_back(save_sddl(sys_tat_path));
+            // открываем доступ к файлу .tbl
+            unblock_file(SDDL_FOR_OWNER, save_file_path);
+            write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
+            // блокируем файл .tat
+            block_files(file_names);
+            // блокируем файл .tbl
+            block_file(save_file_path);
+            
+            std::cout << "File sys.tat successfully protected!" << std::endl;
+            std::cin.get();
+            system("pause");
+            return 0;
         }
 
-        /*if (res == 1)
-        {
-            //menu();
-            for (size_t i = 0; i < file_names.size(); ++i)
-                std::wcout << file_names[i] << std::endl;
+        // если вход повторный
+        // 1. Запрос имени раздела реестра
+        std::wcout << L"Enter the registry key name (student family): ";
+        std::wstring reg_key_name;
+        std::getline(std::wcin, reg_key_name);
+        if (reg_key_name.empty()) {
+            std::wcerr << L"[!]: The name cannot be empty!" << std::endl;
+            return 1;
         }
-        else if (res == 2)
+
+        // надо разблокировать sys.tat
+        unblock_file(file_sddls[0], file_names[0]);
+
+        std::vector<BYTE> signature;
+
+        if (check_file_signature(reg_key_name, sys_tat_path, pub_key_path) == 1)
         {
-            //start_menu();
-            entering_file_names(file_names);
-            write_data_to_file(password_hash, file_names);
-        }*/
+            std::cout << "The signature is correct!" << std::endl;
+            std::cout << std::endl << "===========================" << std::endl;
+            std::vector<unsigned char> data;
+            data = read_file(sys_tat_path);
+
+            // Преобразуем байты в строку и выводим
+            std::wstring content = utf8_to_wstring(data);
+            std::wcout << content;
+            std::cout << "===========================" << std::endl;
+        }
+        else
+        {
+            std::cout << "The signature is NOT correct!" << std::endl;
+            std::cout << "Access denied!" << std::endl;
+        }
+
+
+        // открываем доступ к файлу .tbl
+        unblock_file(SDDL_FOR_OWNER, save_file_path);
+        write_data_to_file(password_hash, file_names, file_sddls, save_file_name);
+        // блокируем файл .tat
+        block_files(file_names);
+        // блокируем файл .tbl
+        block_file(save_file_path);
+
+        std::cin.get();
+        system("pause");
+
+        return 0;
     }
     catch (const std::exception& ex)
     {
@@ -258,11 +386,8 @@ int main(int argc, char** argv)
     }
     catch (...)
     {
-        /*MessageBoxA(NULL, "Unhandled exception!",
-            "Error!", MB_ICONERROR);
-        */
         std::cerr << "[!]: Unhandled exception while unblocking file!" << std::endl;
-        
+
         return -1; // код ошибки
     }
 
